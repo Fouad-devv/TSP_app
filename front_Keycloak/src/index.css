@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* ── TSP-SEISME Design Tokens ─────────────────────────────────────── */
+:root {
+  --bg-base:     #0d1117;
+  --bg-card:     #161b22;
+  --bg-border:   #30363d;
+  --text-primary: #e6edf3;
+  --text-muted:  #8b949e;
+  --accent-red:  #e63946;
+  --accent-teal: #2a9d8f;
+  --accent-orange: #f4a261;
+  --vehicle-colors: #e63946, #2a9d8f, #f4a261, #a8dadc, #457b9d, #1d3557;
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* ── Leaflet overrides ─────────────────────────────────────────────── */
+.leaflet-container {
+  background: var(--bg-base) !important;   /* #0d1117 — matches app background */
+  font-family: inherit;
+}
+/* Keep Leaflet controls below the mobile sidebar overlay (z-index 1100) */
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 900 !important;
+}
+/* Tile placeholder before tiles arrive — subtle grid pattern instead of solid block */
+.leaflet-tile-pane {
+  opacity: 1;
+}
+.leaflet-tile {
+  border: none !important;
+}
+.leaflet-popup-content-wrapper {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--bg-border);
+  border-radius: 8px;
+}
+.leaflet-popup-tip {
+  background: var(--bg-card) !important;
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--bg-border); border-radius: 3px; }
+
+/* ── Route polyline animation ──────────────────────────────────────── */
+@keyframes dashMove {
+  to { stroke-dashoffset: -20; }
+}
+.route-loading path {
+  animation: dashMove 0.5s linear infinite;
+  stroke-dasharray: 10 5;
+}
+
+/* ── Sidebar slide-in (mobile drawer) ─────────────────────────────── */
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+
+/* ── Responsive grid helpers ───────────────────────────────────────── */
+/* Grids that are 2-col on desktop → 1-col on mobile */
+@media (max-width: 640px) {
+  .grid-2-1 { grid-template-columns: 1fr !important; }
+  .grid-3-1 { grid-template-columns: 1fr !important; }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  .grid-3-2 { grid-template-columns: 1fr 1fr !important; }
+}
+
+/* ── Page-level responsive fixes ──────────────────────────────────── */
+
+/* SolverPage / DashboardPage — KPI stat row wraps on small screens */
+@media (max-width: 640px) {
+  .stat-row { flex-wrap: wrap !important; gap: 8px !important; }
+  .solver-grid { grid-template-columns: 1fr !important; }
+  .objective-grid { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 900px) {
+  .objective-grid { grid-template-columns: 1fr 1fr !important; }
+}
+
+/* MapPage — summary badge row scrolls on narrow screens */
+@media (max-width: 768px) {
+  .map-summary-bar { overflow-x: auto !important; flex-wrap: nowrap !important; }
+}
+
+/* Misc — prevent overflow on cards */
+.responsive-card { max-width: 100%; overflow-x: auto; }
+
+/* ── Animations ────────────────────────────────────────────────────── */
+@keyframes spin    { to { transform: rotate(360deg); } }
+@keyframes pulse   { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+@keyframes fadeIn  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.anim-spin   { animation: spin    1s linear infinite; }
+.anim-pulse  { animation: pulse   1.5s ease-in-out infinite; }
+.anim-fadein { animation: fadeIn  0.25s ease; }

@@ -1,0 +1,120 @@
+version: '3.9'
+
+services:
+
+  # ── MongoDB ────────────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:7.0
+    container_name: tsp-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: tspuser
+      MONGO_INITDB_ROOT_PASSWORD: tsppassword
+      MONGO_INITDB_DATABASE: tsp_seisme
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - tsp-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Keycloak ───────────────────────────────────────────────────────────────
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: tsp-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: dev-mem
+      KC_HTTP_PORT: 8081
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./keycloak-realm-export.json:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      - tsp-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/health/ready || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # ── Python OR-Tools solver ─────────────────────────────────────────────────
+  python-solver:
+    build:
+      context: ./python-solver
+      dockerfile: Dockerfile
+    container_name: tsp-python-solver
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: 8000
+      OSRM_BASE_URL: http://router.project-osrm.org
+      SOLVER_TIME_LIMIT_SECONDS: 30
+      W1_DEFAULT: 1.0
+      W2_DEFAULT: 10.0
+    networks:
+      - tsp-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Express backend ────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend_keycloak
+      dockerfile: Dockerfile
+    container_name: tsp-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      DATABASE_URI: mongodb://tspuser:tsppassword@mongodb:27017/tsp_seisme?authSource=admin
+      KEYCLOAK_SERVER_URL: http://keycloak:8081/
+      KEYCLOAK_REALM: TSP-BeniMellal
+      KEYCLOAK_CLIENT_ID: tsp-frontend
+      PYTHON_SOLVER_URL: http://python-solver:8000
+      CLIENT_URL: http://localhost:5173
+      SESSION_SECRET: tsp-seisme-session-secret-docker
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      python-solver:
+        condition: service_healthy
+    networks:
+      - tsp-network
+
+  # ── React frontend ─────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./front_Keycloak
+      dockerfile: Dockerfile
+    container_name: tsp-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - tsp-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  tsp-network:
+    driver: bridge
